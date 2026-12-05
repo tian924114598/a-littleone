@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每日提醒</title>
+  <style>
+    :root {
+      --paper: #f3ecdf;
+      --card: #fffaf3;
+      --ink: #241e18;
+      --muted: #8b7d6c;
+      --line: #e4d8c6;
+      --clay: #c4552a;
+      --clay-soft: #f8e6da;
+      --moss: #3e6b4f;
+      --shadow: 0 18px 40px rgba(60, 40, 20, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    main {
+      width: min(980px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 36px 0 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Palatino, "Palatino Linotype", "Songti SC", serif;
+      font-size: 40px;
+      font-weight: 600;
+    }
+
+    .today-line {
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .ghost {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 2px;
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .ghost:hover { color: var(--ink); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .layout > * { min-width: 0; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: none;
+    }
+
+    .calendar {
+      padding: 20px 18px 14px;
+      border-radius: 20px;
+      box-shadow: 0 10px 26px rgba(60, 40, 20, 0.05);
+    }
+
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .ym {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .ym-pick { position: relative; }
+
+    .ym-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: #fffaf3;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 6px 10px 6px 12px;
+      font: inherit;
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .ym-btn:hover { background: #fff; }
+
+    .ym-menu {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 6px);
+      z-index: 6;
+      min-width: 100%;
+      max-height: 240px;
+      margin: 0;
+      padding: 6px;
+      overflow: auto;
+      list-style: none;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      scrollbar-color: var(--line) transparent;
+    }
+
+    .ym-menu button {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: inherit;
+      padding: 8px 12px;
+      text-align: left;
+      font: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .ym-menu button:hover,
+    .ym-menu button.is-on { background: var(--clay-soft); color: var(--clay); }
+
+    .nav { display: flex; gap: 8px; }
+
+    .nav button,
+    .check,
+    .del,
+    .edit,
+    .add button,
+    .spend button,
+    .sum,
+    .inline-actions button {
+      font: inherit;
+    }
+
+    .nav button {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .week,
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .week span {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding-bottom: 6px;
+    }
+
+    .day {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      min-height: 68px;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      padding: 8px;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .day:hover { background: rgba(255, 255, 255, 0.8); }
+    .day.muted { color: #c3b6a6; }
+    .day.weekend span { color: var(--clay); }
+    .day.muted.weekend span { color: #e0b5a4; }
+
+    .day span {
+      display: inline-grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+    }
+
+    .day.is-selected { background: var(--clay-soft); }
+
+    .day.is-today span {
+      background: var(--ink);
+      color: #fffaf3;
+    }
+
+    .day.is-today.is-selected span {
+      background: var(--clay);
+    }
+
+    .day small {
+      min-height: 12px;
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1;
+      color: var(--clay);
+    }
+
+    .day small.done { color: var(--moss); }
+
+    .sheet {
+      padding: 16px 4px 8px 8px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .kicker {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .big {
+      margin: 2px 0 0;
+      font-family: Palatino, "Palatino Linotype", "Songti SC", serif;
+      font-size: 64px;
+      line-height: 0.95;
+      font-weight: 500;
+    }
+
+    .sub {
+      margin: 8px 0 18px;
+      color: var(--muted);
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 28px 1fr 28px 28px;
+      gap: 8px;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    li.is-editing {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    li.is-editing .edit-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    li.is-editing input { flex: 1; }
+
+    li.empty {
+      display: block;
+      color: var(--muted);
+      border-top: 0;
+      padding-top: 4px;
+    }
+
+    li.done span {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .check,
+    .del {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .check { color: var(--moss); }
+    li.done .check {
+      background: var(--moss);
+      border-color: var(--moss);
+      color: white;
+    }
+
+    .del,
+    .edit {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+    }
+
+    .edit:hover,
+    .del:hover { color: var(--clay); }
+
+    .inline-actions {
+      display: flex;
+      gap: 6px;
+      flex: none;
+    }
+
+    .inline-actions button {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .inline-actions button.save {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fffaf3;
+    }
+
+    .note {
+      min-height: 1.2em;
+      margin: 8px 0 0;
+      color: var(--moss);
+      font-size: 14px;
+    }
+
+    .sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .add {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    input,
+    select {
+      accent-color: var(--clay);
+      color-scheme: light;
+    }
+
+    input {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: 100%;
+      border: 1px solid var(--line);
+      background-color: #fff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font: inherit;
+      color: var(--ink);
+    }
+
+    .add input {
+      width: 1%;
+      height: 46px;
+      padding: 0 14px;
+      background-color: #fff;
+    }
+
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    input:-webkit-autofill:active {
+      -webkit-text-fill-color: var(--ink);
+      caret-color: var(--ink);
+      -webkit-box-shadow: 0 0 0 1000px #fff inset;
+      box-shadow: 0 0 0 1000px #fff inset;
+      border-radius: 12px;
+      transition: background-color 99999s ease-out 0s;
+    }
+
+    input:autofill {
+      background-color: #fff !important;
+      color: var(--ink) !important;
+      -webkit-text-fill-color: var(--ink);
+      box-shadow: 0 0 0 1000px #fff inset;
+    }
+
+    input:focus,
+    select:focus,
+    button:focus-visible {
+      outline: 2px solid var(--clay);
+      outline-offset: 2px;
+    }
+
+    .add button,
+    .spend > button {
+      flex: none;
+      white-space: nowrap;
+      border: 0;
+      border-radius: 12px;
+      background: var(--ink);
+      color: #fffaf3;
+      height: 46px;
+      padding: 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .oracle {
+      margin: 2px 0 30px;
+      max-width: 36em;
+      padding: 0;
+      border: 0;
+    }
+
+    .oracle p {
+      margin: 0;
+      font-family: Palatino, "Palatino Linotype", "Songti SC", serif;
+      font-size: 21px;
+      line-height: 1.7;
+    }
+
+    .source {
+      display: block;
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-style: normal;
+      font-size: 13px;
+      line-height: 1.4;
+      text-align: right;
+    }
+
+    .ledger {
+      margin-top: 32px;
+      padding: 22px 2px 8px;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .ledger-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .ledger h2 {
+      margin: 0;
+      font-family: Palatino, "Palatino Linotype", "Songti SC", serif;
+      font-size: 26px;
+      font-weight: 500;
+    }
+
+    .ledger-foot {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .ledger-range {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .ledger-range span { white-space: nowrap; }
+
+    .ledger-range input[type="date"] {
+      flex: none;
+      width: auto;
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font: inherit;
+      color: var(--ink);
+      color-scheme: light;
+    }
+
+    .sums {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 16px 0 8px;
+    }
+
+    .sum {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    .sum:hover { background: rgba(255, 255, 255, 0.8); }
+    .sum.is-on { background: var(--clay-soft); }
+
+    .sum span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .sum strong {
+      display: block;
+      margin-top: 2px;
+      font-family: Palatino, "Palatino Linotype", "Songti SC", serif;
+      font-size: 20px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .breakdown,
+    .spend-err {
+      min-height: 1.2em;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    .breakdown { color: var(--muted); }
+    .spend-err { color: var(--clay); margin-top: 8px; }
+
+    .ledger li {
+      grid-template-columns: auto auto minmax(0, 1fr) auto 28px 28px;
+    }
+
+    .ledger .edit-row select {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+      color: inherit;
+    }
+
+    .ledger li.is-editing {
+      grid-template-columns: 1fr;
+    }
+
+    .ledger li .when {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .ledger li span:nth-child(2) { overflow-wrap: anywhere; }
+
+    .ledger .edit-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .ledger .edit-row .cat { flex: 1 1 100px; }
+    .ledger .edit-row .amt { flex: 1 1 88px; }
+    .ledger .edit-row .memo { flex: 2 1 140px; }
+
+    .tag {
+      font-size: 12px;
+      color: var(--clay);
+      background: var(--clay-soft);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .money {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .spend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .spend input,
+    .cat-btn {
+      min-width: 0;
+      height: 46px;
+      border: 1px solid var(--line);
+      background-color: #fff;
+      border-radius: 12px;
+      padding: 0 14px;
+      font: inherit;
+      color: var(--ink);
+    }
+
+    .cat { position: relative; flex: 1 1 112px; }
+
+    .cat-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .cat-btn i,
+    .ym-btn i {
+      width: 7px;
+      height: 7px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: translateY(-2px) rotate(45deg);
+      flex: none;
+    }
+
+    .cat.is-open .cat-btn i,
+    .ym-pick.is-open .ym-btn i { transform: translateY(2px) rotate(-135deg); }
+
+    .cat-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 8px);
+      z-index: 4;
+      min-width: 100%;
+      margin: 0;
+      padding: 6px;
+      list-style: none;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .cat-menu button {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: inherit;
+      padding: 8px 12px;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .cat-menu button:hover,
+    .cat-menu button.is-on { background: var(--clay-soft); color: var(--clay); }
+
+    .spend .amt { flex: 1 1 120px; }
+    .spend .memo { flex: 2 1 180px; }
+
+    @media (max-width: 760px) {
+      h1 { font-size: 32px; }
+      .layout { grid-template-columns: 1fr; }
+      .day { min-height: 58px; padding: 6px 4px; }
+      .big { font-size: 60px; }
+      .oracle p { font-size: 18px; }
+      .ym-btn { font-size: 16px; }
+      .ledger h2 { font-size: 22px; }
+      .ledger-range { font-size: 12px; }
+      .sum { padding: 8px 10px; }
+      .sum strong { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1 id="hello"></h1>
+        <p class="today-line" id="today-line"></p>
+      </div>
+      <button class="ghost" id="jump" type="button">回到今天</button>
+    </header>
+
+    <blockquote class="oracle" id="oracle">
+      <p id="oracle-line"></p>
+      <cite class="source">------《周易》</cite>
+    </blockquote>
+
+    <div class="layout">
+      <section class="card calendar" aria-label="日历">
+        <div class="cal-head">
+          <div class="ym" id="month">
+            <div class="ym-pick" id="year-pick">
+              <button type="button" class="ym-btn" id="year-btn" aria-haspopup="listbox" aria-expanded="false">
+                <span id="year-label"></span>
+                <i aria-hidden="true"></i>
+              </button>
+              <ul class="ym-menu" id="year-menu" role="listbox" hidden></ul>
+            </div>
+            <div class="ym-pick" id="month-pick">
+              <button type="button" class="ym-btn" id="month-btn" aria-haspopup="listbox" aria-expanded="false">
+                <span id="month-label"></span>
+                <i aria-hidden="true"></i>
+              </button>
+              <ul class="ym-menu" id="month-menu" role="listbox" hidden></ul>
+            </div>
+          </div>
+          <div class="nav">
+            <button id="prev" type="button" aria-label="上个月">‹</button>
+            <button id="next" type="button" aria-label="下个月">›</button>
+          </div>
+        </div>
+        <div class="week" aria-hidden="true">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <section class="card sheet" aria-label="当天任务">
+        <p class="kicker" id="kicker"></p>
+        <p class="big" id="big"></p>
+        <p class="sub" id="sub"></p>
+        <ul id="tasks"></ul>
+        <p class="note" id="note"></p>
+        <form class="add" id="form" autocomplete="off">
+          <label class="sr" for="input">新任务</label>
+          <input id="input" name="todo-text" maxlength="80" placeholder="记下一件要做的事" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit">记下</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card ledger" aria-label="开支">
+      <div class="ledger-head">
+        <h2>开支</h2>
+      </div>
+      <div class="sums" id="sums"></div>
+      <p class="breakdown" id="breakdown"></p>
+      <ul id="expenses"></ul>
+      <p class="spend-err" id="spend-err"></p>
+      <form class="spend" id="spend-form" autocomplete="off">
+        <div class="cat" id="cat">
+          <button type="button" class="cat-btn" id="cat-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="分类">
+            <span id="cat-label">餐饮</span>
+            <i aria-hidden="true"></i>
+          </button>
+          <ul class="cat-menu" id="cat-menu" role="listbox" hidden></ul>
+        </div>
+        <input class="amt" id="spend-amt" name="spend-amt" inputmode="decimal" placeholder="金额" aria-label="金额" autocomplete="off">
+        <input class="memo" id="spend-note" name="spend-note" maxlength="40" placeholder="备注，可留空" aria-label="备注" autocomplete="off">
+        <button type="submit">记下</button>
+      </form>
+      <div class="ledger-foot">
+        <div class="ledger-range" id="ledger-when">
+          <span>统计</span>
+          <input type="date" id="range-from" aria-label="开始日期">
+          <span>至</span>
+          <input type="date" id="range-to" aria-label="结束日期">
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const KEY = "littleone-daily-v1";
+    const SPEND_KEY = "littleone-spend-v1";
+    const CATS = ["餐饮", "交通", "购物", "居家", "娱乐", "医疗", "其他"];
+    const WEEK = "日一二三四五六";
+    const GREETINGS = [
+      "新的一天，慢慢来。",
+      "今天也从一件小事开始。",
+      "窗开着，日子就亮了。",
+      "先把今天过好。",
+      "早晨很好，不必赶。",
+      "今日宜从容。",
+      "把要做的事放在手边。",
+      "一天很长，先走一步。",
+      "你好，新的一天。",
+      "记一笔，也就开始了。"
+    ];
+    const LINES = [
+      ["乾", "天行健，君子以自强不息。"],
+      ["坤", "地势坤，君子以厚德载物。"],
+      ["屯", "云雷屯，君子以经纶。"],
+      ["蒙", "山下出泉，蒙。君子以果行育德。"],
+      ["需", "云上于天，需。君子以饮食宴乐。"],
+      ["讼", "天与水违行，讼。君子以作事谋始。"],
+      ["师", "地中有水，师。君子以容民畜众。"],
+      ["比", "地上有水，比。先王以建万国，亲诸侯。"],
+      ["小畜", "风行天上，小畜。君子以懿文德。"],
+      ["履", "上天下泽，履。君子以辨上下，定民志。"],
+      ["泰", "天地交，泰。后以财成天地之道，辅相天地之宜，以左右民。"],
+      ["否", "天地不交，否。君子以俭德辟难，不可荣以禄。"],
+      ["同人", "天与火，同人。君子以类族辨物。"],
+      ["大有", "火在天上，大有。君子以遏恶扬善，顺天休命。"],
+      ["谦", "地中有山，谦。君子以裒多益寡，称物平施。"],
+      ["豫", "雷出地奋，豫。先王以作乐崇德，殷荐之上帝，以配祖考。"],
+      ["随", "泽中有雷，随。君子以向晦入宴息。"],
+      ["蛊", "山下有风，蛊。君子以振民育德。"],
+      ["临", "泽上有地，临。君子以教思无穷，容保民无疆。"],
+      ["观", "风行地上，观。先王以省方观民设教。"],
+      ["噬嗑", "雷电噬嗑。先王以明罚敕法。"],
+      ["贲", "山下有火，贲。君子以明庶政，无敢折狱。"],
+      ["剥", "山附于地，剥。上以厚下安宅。"],
+      ["复", "雷在地中，复。先王以至日闭关，商旅不行，后不省方。"],
+      ["无妄", "天下雷行，物与无妄。先王以茂对时育万物。"],
+      ["大畜", "天在山中，大畜。君子以多识前言往行，以畜其德。"],
+      ["颐", "山下有雷，颐。君子以慎言语，节饮食。"],
+      ["大过", "泽灭木，大过。君子以独立不惧，遁世无闷。"],
+      ["坎", "水洊至，习坎。君子以常德行，习教事。"],
+      ["离", "明两作，离。大人以继明照于四方。"],
+      ["咸", "山上有泽，咸。君子以虚受人。"],
+      ["恒", "雷风恒。君子以立不易方。"],
+      ["遁", "天下有山，遁。君子以远小人，不恶而严。"],
+      ["大壮", "雷在天上，大壮。君子以非礼弗履。"],
+      ["晋", "明出地上，晋。君子以自昭明德。"],
+      ["明夷", "明入地中，明夷。君子以莅众，用晦而明。"],
+      ["家人", "风自火出，家人。君子以言有物而行有恒。"],
+      ["睽", "上火下泽，睽。君子以同而异。"],
+      ["蹇", "山上有水，蹇。君子以反身修德。"],
+      ["解", "雷雨作，解。君子以赦过宥罪。"],
+      ["损", "山下有泽，损。君子以惩忿窒欲。"],
+      ["益", "风雷益。君子以见善则迁，有过则改。"],
+      ["夬", "泽上于天，夬。君子以施禄及下，居德则忌。"],
+      ["姤", "天下有风，姤。后以施命诰四方。"],
+      ["萃", "泽上于地，萃。君子以除戎器，戒不虞。"],
+      ["升", "地中生木，升。君子以顺德，积小以高大。"],
+      ["困", "泽无水，困。君子以致命遂志。"],
+      ["井", "木上有水，井。君子以劳民劝相。"],
+      ["革", "泽中有火，革。君子以治历明时。"],
+      ["鼎", "木上有火，鼎。君子以正位凝命。"],
+      ["震", "洊雷，震。君子以恐惧修省。"],
+      ["艮", "兼山，艮。君子以思不出其位。"],
+      ["渐", "山上有木，渐。君子以居贤德善俗。"],
+      ["归妹", "泽上有雷，归妹。君子以永终知敝。"],
+      ["丰", "雷电皆至，丰。君子以折狱致刑。"],
+      ["旅", "山上有火，旅。君子以明慎用刑，而不留狱。"],
+      ["巽", "随风，巽。君子以申命行事。"],
+      ["兑", "丽泽，兑。君子以朋友讲习。"],
+      ["涣", "风行水上，涣。先王以享于帝立庙。"],
+      ["节", "泽上有水，节。君子以制数度，议德行。"],
+      ["中孚", "泽上有风，中孚。君子以议狱缓死。"],
+      ["小过", "山上有雷，小过。君子以行过乎恭，丧过乎哀，用过乎俭。"],
+      ["既济", "水在火上，既济。君子以思患而豫防之。"],
+      ["未济", "火在水上，未济。君子以慎辨物居方。"]
+    ];
+    const $ = (id) => document.getElementById(id);
+    const pad = (n) => String(n).padStart(2, "0");
+    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const same = (a, b) => iso(a) === iso(b);
+    const dailyIndex = (key, count) => {
+      let hash = 0;
+      for (let i = 0; i < key.length; i++) hash = (hash * 33 + key.charCodeAt(i)) >>> 0;
+      return hash % count;
+    };
+    const today = () => {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    };
+
+    let spendCat = CATS[0];
+    let selected = today();
+    let view = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    let tasks = load();
+    let spend = loadSpend();
+    let spendPreset = "day";
+    let rangeFrom = new Date(selected);
+    let rangeTo = new Date(selected);
+    let rangeCustom = false;
+    let editingTodoId = null;
+    let editingSpend = null;
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
+      catch { return {}; }
+    }
+
+    function loadSpend() {
+      try {
+        const data = JSON.parse(localStorage.getItem(SPEND_KEY));
+        return data && typeof data === "object" ? data : {};
+      } catch { return {}; }
+    }
+
+    function itemsOf(day) {
+      return tasks[iso(day)] || [];
+    }
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(tasks));
+      render();
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function render() {
+      const y = view.getFullYear();
+      const m = view.getMonth();
+      const now = today();
+      const openToday = itemsOf(now).filter((item) => !item.done).length;
+
+      ensureYearMenu();
+      $("year-label").textContent = `${y}年`;
+      $("month-label").textContent = `${m + 1}月`;
+      markYm();
+      $("today-line").textContent = openToday ? `今天还有 ${openToday} 件事` : "今天没有待办";
+      $("hello").textContent = GREETINGS[dailyIndex(iso(today()), GREETINGS.length)];
+      const line = LINES[dailyIndex(iso(now), LINES.length)];
+      $("oracle-line").textContent = line[1];
+      document.title = openToday ? `(${openToday}) 每日提醒` : "每日提醒";
+
+      const first = new Date(y, m, 1);
+      const lead = (first.getDay() + 6) % 7;
+      const count = new Date(y, m + 1, 0).getDate();
+      const cells = Math.ceil((lead + count) / 7) * 7;
+      const start = new Date(y, m, 1 - lead);
+      let html = "";
+
+      for (let i = 0; i < cells; i++) {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const items = itemsOf(day);
+        const open = items.filter((item) => !item.done).length;
+        const weekend = day.getDay() === 0 || day.getDay() === 6;
+        const cls = [
+          "day",
+          day.getMonth() === m ? "" : "muted",
+          weekend ? "weekend" : "",
+          same(day, now) ? "is-today" : "",
+          same(day, selected) ? "is-selected" : ""
+        ].filter(Boolean).join(" ");
+        const mark = open
+          ? `<small>${open}</small>`
+          : items.length ? `<small class="done">·</small>` : `<small></small>`;
+        html += `<button type="button" class="${cls}" data-date="${iso(day)}" aria-label="${day.getMonth() + 1}月${day.getDate()}日"><span>${day.getDate()}</span>${mark}</button>`;
+      }
+      $("grid").innerHTML = html;
+
+      const dayItems = itemsOf(selected);
+      const left = dayItems.filter((item) => !item.done).length;
+      $("kicker").textContent = same(selected, now) ? "今天" : "这一天";
+      $("big").textContent = selected.getDate();
+      $("sub").textContent = `${selected.getFullYear()}年${selected.getMonth() + 1}月 · 周${WEEK[selected.getDay()]}`;
+      $("tasks").innerHTML = dayItems.length
+        ? dayItems.map((item) => {
+            if (editingTodoId === item.id) {
+              return `<li class="is-editing">
+                <div class="edit-row">
+                  <input type="text" maxlength="80" value="${escapeHtml(item.text)}" data-edit-todo="${item.id}" aria-label="编辑任务">
+                  <div class="inline-actions">
+                    <button type="button" class="save" data-save-todo="${item.id}">保存</button>
+                    <button type="button" data-cancel-todo>取消</button>
+                  </div>
+                </div>
+              </li>`;
+            }
+            return `<li class="${item.done ? "done" : ""}">
+              <button type="button" class="check" data-toggle="${item.id}" aria-label="${item.done ? "标为未完成" : "标为完成"}">${item.done ? "✓" : ""}</button>
+              <span>${escapeHtml(item.text)}</span>
+              <button type="button" class="edit" data-edit-todo="${item.id}" aria-label="编辑">✎</button>
+              <button type="button" class="del" data-del="${item.id}" aria-label="删除">×</button>
+            </li>`;
+          }).join("")
+        : `<li class="empty">这一天是空的。写下一件要记得的事。</li>`;
+      $("note").textContent = dayItems.length && !left ? "这一天的事都做完了。" : "";
+      renderLedger();
+    }
+
+    function weekBounds(day) {
+      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+      return [start, end];
+    }
+
+    function monthBounds(day) {
+      return [
+        new Date(day.getFullYear(), day.getMonth(), 1),
+        new Date(day.getFullYear(), day.getMonth() + 1, 0)
+      ];
+    }
+
+    function presetBounds(preset, day) {
+      if (preset === "week") return weekBounds(day);
+      if (preset === "month") return monthBounds(day);
+      const d = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+      return [d, new Date(d)];
+    }
+
+    function normalizeRange() {
+      if (iso(rangeFrom) > iso(rangeTo)) {
+        const swap = rangeFrom;
+        rangeFrom = rangeTo;
+        rangeTo = swap;
+      }
+    }
+
+    function applyPreset(preset) {
+      spendPreset = preset;
+      rangeCustom = false;
+      [rangeFrom, rangeTo] = presetBounds(preset, selected);
+      syncRangeInputs();
+    }
+
+    function syncRangeInputs() {
+      normalizeRange();
+      $("range-from").value = iso(rangeFrom);
+      $("range-to").value = iso(rangeTo);
+    }
+
+    function readRangeInputs() {
+      const fromVal = $("range-from").value;
+      const toVal = $("range-to").value;
+      if (!fromVal || !toVal) return;
+      const [fy, fm, fd] = fromVal.split("-").map(Number);
+      const [ty, tm, td] = toVal.split("-").map(Number);
+      rangeFrom = new Date(fy, fm - 1, fd);
+      rangeTo = new Date(ty, tm - 1, td);
+      normalizeRange();
+      rangeCustom = true;
+      spendPreset = "";
+      const presets = ["day", "week", "month"];
+      for (const key of presets) {
+        const [from, to] = presetBounds(key, selected);
+        if (iso(from) === iso(rangeFrom) && iso(to) === iso(rangeTo)) {
+          spendPreset = key;
+          rangeCustom = false;
+          break;
+        }
+      }
+    }
+
+    function entriesBetween(from, to) {
+      const fromKey = iso(from);
+      const toKey = iso(to);
+      const list = [];
+      Object.keys(spend).sort().forEach((key) => {
+        if (key >= fromKey && key <= toKey) {
+          (spend[key] || []).forEach((item) => list.push({ ...item, date: key }));
+        }
+      });
+      return list;
+    }
+
+    function entriesIn(preset) {
+      const [from, to] = presetBounds(preset, selected);
+      return entriesBetween(from, to);
+    }
+
+    function briefDate(day) {
+      return `${day.getMonth() + 1}月${day.getDate()}日`;
+    }
+
+    function dateFromKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function findSpend(dateKey, id) {
+      const list = spend[dateKey] || [];
+      return list.find((entry) => entry.id === id);
+    }
+
+    function totalOf(list) {
+      const cents = list.reduce((sum, item) => sum + Math.round(Number(item.amount) * 100), 0);
+      return cents / 100;
+    }
+
+    function renderLedger() {
+      if (!rangeCustom && spendPreset) {
+        [rangeFrom, rangeTo] = presetBounds(spendPreset, selected);
+      }
+      syncRangeInputs();
+
+      const ranges = [["day", "今日"], ["week", "本周"], ["month", "本月"]];
+      const buckets = {};
+      ranges.forEach(([key]) => { buckets[key] = entriesIn(key); });
+      $("sums").innerHTML = ranges.map(([key, label]) => `
+        <button type="button" class="sum${key === spendPreset ? " is-on" : ""}" data-range="${key}">
+          <span>${label}</span>
+          <strong>${totalOf(buckets[key]).toFixed(2)}</strong>
+        </button>`).join("");
+
+      const shown = entriesBetween(rangeFrom, rangeTo);
+      const activeTotal = totalOf(shown);
+      const parts = CATS.filter((cat) => shown.some((item) => item.category === cat)).map((cat) => {
+        const amount = totalOf(shown.filter((item) => item.category === cat));
+        return `${cat} ${amount.toFixed(2)}`;
+      });
+      const rangeNote = `${briefDate(rangeFrom)}–${briefDate(rangeTo)}`;
+      $("breakdown").textContent = parts.length
+        ? `${rangeNote} · 合计 ${activeTotal.toFixed(2)} · ${parts.join(" · ")}`
+        : (shown.length ? `${rangeNote} · 合计 ${activeTotal.toFixed(2)}` : "");
+
+      $("expenses").innerHTML = shown.length
+        ? shown.map((item) => {
+            const editing = editingSpend && editingSpend.id === item.id && editingSpend.date === item.date;
+            if (editing) {
+              const opts = CATS.map((cat) =>
+                `<option value="${cat}"${cat === item.category ? " selected" : ""}>${cat}</option>`
+              ).join("");
+              return `<li class="is-editing">
+                <div class="edit-row">
+                  <span class="when">${briefDate(dateFromKey(item.date))}</span>
+                  <select class="edit-cat" data-edit-spend="${item.id}" aria-label="分类">${opts}</select>
+                  <input class="amt" inputmode="decimal" value="${Number(item.amount).toFixed(2)}" data-edit-spend-amt="${item.id}" aria-label="金额">
+                  <input class="memo" maxlength="40" value="${escapeHtml(item.note || "")}" data-edit-spend-note="${item.id}" aria-label="备注">
+                  <div class="inline-actions">
+                    <button type="button" class="save" data-save-spend="${item.id}" data-spend-date="${item.date}">保存</button>
+                    <button type="button" data-cancel-spend>取消</button>
+                  </div>
+                </div>
+              </li>`;
+            }
+            const note = item.note ? escapeHtml(item.note) : "";
+            return `<li>
+              <span class="when">${briefDate(dateFromKey(item.date))}</span>
+              <span class="tag">${escapeHtml(item.category)}</span>
+              <span>${note}</span>
+              <span class="money">${Number(item.amount).toFixed(2)}</span>
+              <button type="button" class="edit" data-edit-spend="${item.id}" data-spend-date="${item.date}" aria-label="编辑">✎</button>
+              <button type="button" class="del" data-spend="${escapeHtml(item.id)}" data-spend-date="${item.date}" aria-label="删除">×</button>
+            </li>`;
+          }).join("")
+        : `<li class="empty">${rangeNote} 内还没有开支。</li>`;
+    }
+
+    function saveSpend() {
+      localStorage.setItem(SPEND_KEY, JSON.stringify(spend));
+      render();
+    }
+
+    function parseAmount(raw) {
+      const text = String(raw).trim();
+      if (!/^\d+(\.\d+)?$/.test(text)) return null;
+      const amount = Math.round(Number(text) * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0) return null;
+      return amount;
+    }
+
+    const YEAR_MIN = 1970;
+    const YEAR_MAX = 2099;
+
+    function ensureYearMenu() {
+      const y = view.getFullYear();
+      const min = Math.min(YEAR_MIN, y);
+      const max = Math.max(YEAR_MAX, y);
+      const menu = $("year-menu");
+      const buttons = menu.querySelectorAll("button");
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (first && last && Number(first.dataset.year) === min && Number(last.dataset.year) === max && buttons.length === max - min + 1) return;
+      let html = "";
+      for (let year = min; year <= max; year++) {
+        html += `<li><button type="button" role="option" data-year="${year}">${year}年</button></li>`;
+      }
+      menu.innerHTML = html;
+    }
+
+    function markYm() {
+      const y = String(view.getFullYear());
+      const m = String(view.getMonth() + 1);
+      $("year-menu").querySelectorAll("button").forEach((button) => {
+        const on = button.dataset.year === y;
+        button.classList.toggle("is-on", on);
+        if (on) button.setAttribute("aria-selected", "true");
+        else button.removeAttribute("aria-selected");
+      });
+      $("month-menu").querySelectorAll("button").forEach((button) => {
+        const on = button.dataset.month === m;
+        button.classList.toggle("is-on", on);
+        if (on) button.setAttribute("aria-selected", "true");
+        else button.removeAttribute("aria-selected");
+      });
+    }
+
+    function closeYm() {
+      ["year", "month"].forEach((name) => {
+        $(`${name}-pick`).classList.remove("is-open");
+        $(`${name}-btn`).setAttribute("aria-expanded", "false");
+        $(`${name}-menu`).hidden = true;
+      });
+    }
+
+    function toggleYm(name) {
+      const menu = $(`${name}-menu`);
+      const willOpen = menu.hidden;
+      closeYm();
+      closeCat();
+      if (!willOpen) return;
+      $(`${name}-pick`).classList.add("is-open");
+      $(`${name}-btn`).setAttribute("aria-expanded", "true");
+      menu.hidden = false;
+      const on = menu.querySelector(".is-on");
+      if (on) menu.scrollTop = Math.max(0, on.offsetTop - (menu.clientHeight - on.offsetHeight) / 2);
+    }
+
+    $("prev").onclick = () => {
+      view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+      closeYm();
+      render();
+    };
+    $("next").onclick = () => {
+      view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+      closeYm();
+      render();
+    };
+    $("year-btn").onclick = () => toggleYm("year");
+    $("month-btn").onclick = () => toggleYm("month");
+    $("year-menu").onclick = (event) => {
+      const choice = event.target.closest("[data-year]");
+      if (!choice) return;
+      view = new Date(Number(choice.dataset.year), view.getMonth(), 1);
+      closeYm();
+      render();
+    };
+    $("month-menu").onclick = (event) => {
+      const choice = event.target.closest("[data-month]");
+      if (!choice) return;
+      view = new Date(view.getFullYear(), Number(choice.dataset.month) - 1, 1);
+      closeYm();
+      render();
+    };
+    $("jump").onclick = () => {
+      selected = today();
+      view = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      render();
+    };
+
+    $("grid").onclick = (event) => {
+      const button = event.target.closest("[data-date]");
+      if (!button) return;
+      const [year, month, day] = button.dataset.date.split("-").map(Number);
+      selected = new Date(year, month - 1, day);
+      view = new Date(year, month - 1, 1);
+      render();
+    };
+
+    $("tasks").onclick = (event) => {
+      const toggle = event.target.closest("[data-toggle]");
+      const remove = event.target.closest("[data-del]");
+      const edit = event.target.closest("button[data-edit-todo]");
+      const saveBtn = event.target.closest("[data-save-todo]");
+      const cancel = event.target.closest("[data-cancel-todo]");
+      const key = iso(selected);
+      const list = tasks[key] || [];
+      if (edit) {
+        editingTodoId = edit.dataset.editTodo;
+        render();
+        return;
+      }
+      if (cancel) {
+        editingTodoId = null;
+        render();
+        return;
+      }
+      if (saveBtn) {
+        const input = $("tasks").querySelector(`[data-edit-todo="${saveBtn.dataset.saveTodo}"]`);
+        const text = input ? input.value.trim() : "";
+        if (!text) return;
+        const item = list.find((entry) => entry.id === saveBtn.dataset.saveTodo);
+        if (item) item.text = text;
+        editingTodoId = null;
+        save();
+        return;
+      }
+      if (toggle) {
+        const item = list.find((entry) => entry.id === toggle.dataset.toggle);
+        if (item) item.done = !item.done;
+        save();
+      }
+      if (remove) {
+        const next = list.filter((entry) => entry.id !== remove.dataset.del);
+        if (next.length) tasks[key] = next;
+        else delete tasks[key];
+        editingTodoId = null;
+        save();
+      }
+    };
+
+    $("sums").onclick = (event) => {
+      const button = event.target.closest("[data-range]");
+      if (!button) return;
+      applyPreset(button.dataset.range);
+      renderLedger();
+    };
+
+    const onRangePick = () => {
+      readRangeInputs();
+      renderLedger();
+    };
+    $("range-from").onchange = onRangePick;
+    $("range-to").onchange = onRangePick;
+    $("range-from").oninput = onRangePick;
+    $("range-to").oninput = onRangePick;
+
+    $("expenses").onclick = (event) => {
+      const edit = event.target.closest("button[data-edit-spend]");
+      const saveBtn = event.target.closest("[data-save-spend]");
+      const cancel = event.target.closest("[data-cancel-spend]");
+      const remove = event.target.closest("[data-spend]");
+      if (edit) {
+        editingSpend = { id: edit.dataset.editSpend, date: edit.dataset.spendDate };
+        renderLedger();
+        return;
+      }
+      if (cancel) {
+        editingSpend = null;
+        renderLedger();
+        return;
+      }
+      if (saveBtn) {
+        const dateKey = saveBtn.dataset.spendDate;
+        const item = findSpend(dateKey, saveBtn.dataset.saveSpend);
+        if (!item) return;
+        const row = event.target.closest("li");
+        const category = row.querySelector(".edit-cat").value;
+        const amount = parseAmount(row.querySelector("[data-edit-spend-amt]").value);
+        const note = row.querySelector("[data-edit-spend-note]").value.trim();
+        if (!CATS.includes(category) || amount == null) return;
+        item.category = category;
+        item.amount = amount;
+        item.note = note;
+        editingSpend = null;
+        saveSpend();
+        return;
+      }
+      if (remove) {
+        const dateKey = remove.dataset.spendDate;
+        const next = (spend[dateKey] || []).filter((entry) => entry.id !== remove.dataset.spend);
+        if (next.length) spend[dateKey] = next;
+        else delete spend[dateKey];
+        editingSpend = null;
+        saveSpend();
+      }
+    };
+
+    function closeCat() {
+      $("cat").classList.remove("is-open");
+      $("cat-btn").setAttribute("aria-expanded", "false");
+      $("cat-menu").hidden = true;
+    }
+
+    $("cat-menu").innerHTML = CATS.map((cat) =>
+      `<li><button type="button" role="option" data-cat="${cat}">${cat}</button></li>`
+    ).join("");
+
+    $("cat-btn").onclick = () => {
+      const open = $("cat-menu").hidden;
+      closeYm();
+      $("cat").classList.toggle("is-open", open);
+      $("cat-btn").setAttribute("aria-expanded", open ? "true" : "false");
+      $("cat-menu").hidden = !open;
+      $("cat-menu").querySelectorAll("button").forEach((button) => {
+        button.classList.toggle("is-on", button.dataset.cat === spendCat);
+      });
+    };
+
+    $("cat-menu").onclick = (event) => {
+      const choice = event.target.closest("[data-cat]");
+      if (!choice) return;
+      spendCat = choice.dataset.cat;
+      $("cat-label").textContent = spendCat;
+      closeCat();
+    };
+
+    document.addEventListener("click", (event) => {
+      if (!$("cat").contains(event.target)) closeCat();
+      if (!$("month").contains(event.target)) closeYm();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeCat();
+        closeYm();
+        if (editingTodoId || editingSpend) {
+          editingTodoId = null;
+          editingSpend = null;
+          render();
+        }
+      }
+    });
+
+    $("spend-form").onsubmit = (event) => {
+      event.preventDefault();
+      const category = spendCat;
+      const amount = parseAmount($("spend-amt").value);
+      const note = $("spend-note").value.trim();
+      if (!CATS.includes(category) || amount == null) {
+        $("spend-err").textContent = "请选择分类，并填写大于 0 的金额。";
+        return;
+      }
+      const key = iso(selected);
+      spend[key] = spend[key] || [];
+      spend[key].push({
+        id: Math.random().toString(36).slice(2, 9),
+        category,
+        amount,
+        note
+      });
+      $("spend-amt").value = "";
+      $("spend-note").value = "";
+      $("spend-err").textContent = "";
+      saveSpend();
+      $("spend-amt").focus();
+    };
+
+    $("form").onsubmit = (event) => {
+      event.preventDefault();
+      const text = $("input").value.trim();
+      $("input").value = "";
+      if (!text) return;
+      const key = iso(selected);
+      tasks[key] = tasks[key] || [];
+      tasks[key].push({ id: Math.random().toString(36).slice(2, 9), text, done: false });
+      $("input").value = "";
+      save();
+      $("input").focus();
+    };
+
+    $("month-menu").innerHTML = Array.from({ length: 12 }, (_, i) =>
+      `<li><button type="button" role="option" data-month="${i + 1}">${i + 1}月</button></li>`
+    ).join("");
+
+    applyPreset("day");
+    render();
+  </script>
+</body>
+</html>
